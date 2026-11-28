@@ -109,6 +109,16 @@ pi-monitor toggle
 # Check status
 pi-monitor status
 
+# Audio control & Echo prevention
+pi-monitor audio off             # Disable audio streaming (zero-echo, audio stays on laptop)
+pi-monitor audio on              # Enable audio streaming to dedicated virtual sink
+pi-monitor audio status          # Check Pi audio volume & mute state
+
+# Pi monitor volume control
+pi-monitor volume 50             # Set Pi HDMI speaker volume to 50%
+pi-monitor volume mute           # Mute Pi HDMI speaker
+pi-monitor volume unmute         # Unmute Pi HDMI speaker
+
 # Override bitrate on the fly (kbps)
 PI_MONITOR_BITRATE=80000 pi-monitor on
 ```

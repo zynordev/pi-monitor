@@ -121,6 +121,80 @@ stop_monitor() {
   echo "Secondary monitor disabled (${OUTPUT_NAME} removed)"
 }
 
+set_volume() {
+  local vol="${1:-}"
+  if [[ -z "$vol" ]]; then
+    wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null || echo "Volume unknown"
+    return
+  fi
+
+  case "$vol" in
+    mute|m)
+      wpctl set-mute @DEFAULT_AUDIO_SINK@ 1 2>/dev/null || true
+      echo "Pi Monitor sesi susturuldu (MUTED)"
+      ;;
+    unmute|u)
+      wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 2>/dev/null || true
+      echo "Pi Monitor sesi acildi (UNMUTED)"
+      ;;
+    toggle|t)
+      wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle 2>/dev/null || true
+      wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null || true
+      ;;
+    *)
+      local clean_vol="${vol%\%}"
+      if [[ "$clean_vol" =~ ^[0-9]+$ ]]; then
+        wpctl set-volume @DEFAULT_AUDIO_SINK@ "${clean_vol}%" 2>/dev/null || true
+        wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 2>/dev/null || true
+        echo "Pi Monitor ses seviyesi: ${clean_vol}%"
+      else
+        echo "Gecersiz ses degeri: $vol (Kullanim: pi-monitor volume <0-100|mute|unmute|toggle>)" >&2
+        exit 1
+      fi
+      ;;
+  esac
+}
+
+control_audio() {
+  local sub="${1:-status}"
+  case "$sub" in
+    off|mute|disable)
+      host_run "
+        sed -i 's/^stream_audio.*/stream_audio = disabled/' ~/.config/sunshine/sunshine.conf 2>/dev/null || true
+        if ! grep -q 'stream_audio' ~/.config/sunshine/sunshine.conf; then
+          echo 'stream_audio = disabled' >> ~/.config/sunshine/sunshine.conf
+        fi
+        systemctl --user restart ${SUNSHINE_SERVICE}
+      "
+      wpctl set-mute @DEFAULT_AUDIO_SINK@ 1 2>/dev/null || true
+      echo "Pi Monitor ses aktarimi KAPATILDI (Zero-Echo). Tum sesler laptopta kalir."
+      ;;
+    on|unmute|enable)
+      host_run "
+        sed -i 's/^stream_audio.*/stream_audio = enabled/' ~/.config/sunshine/sunshine.conf 2>/dev/null || true
+        if ! grep -q 'stream_audio' ~/.config/sunshine/sunshine.conf; then
+          echo 'stream_audio = enabled' >> ~/.config/sunshine/sunshine.conf
+        fi
+        sed -i 's/^audio_sink.*/audio_sink = sink-sunshine-stereo/' ~/.config/sunshine/sunshine.conf 2>/dev/null || true
+        if ! grep -q 'audio_sink' ~/.config/sunshine/sunshine.conf; then
+          echo 'audio_sink = sink-sunshine-stereo' >> ~/.config/sunshine/sunshine.conf
+        fi
+        systemctl --user restart ${SUNSHINE_SERVICE}
+      "
+      wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 2>/dev/null || true
+      echo "Pi Monitor ses aktarimi ACILDI (Laptop'ta ayrik 'sink-sunshine-stereo' cikisina baglandi)."
+      ;;
+    status)
+      echo -n "Pi Monitor Sesi: "
+      wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null || echo "Bilinmiyor"
+      ;;
+    *)
+      echo "Kullanim: pi-monitor audio {off|on|status}"
+      exit 1
+      ;;
+  esac
+}
+
 case "$CMD" in
   on|start)
     start_monitor
@@ -142,8 +216,14 @@ case "$CMD" in
       echo "INACTIVE"
     fi
     ;;
+  volume|vol)
+    set_volume "${2:-}"
+    ;;
+  audio)
+    control_audio "${2:-status}"
+    ;;
   *)
-    echo "Usage: pi-monitor {on [right|left]|off|toggle|status}"
+    echo "Usage: pi-monitor {on [right|left]|off|toggle|status|audio [off|on|status]|volume [0-100|mute|unmute]}"
     exit 1
     ;;
 esac

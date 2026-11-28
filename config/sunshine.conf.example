@@ -5,3 +5,7 @@ capture = wlr
 output_name = HEADLESS-1
 origin_web_ui_allowed = lan
 min_log_level = info
+
+# Disable audio streaming by default to prevent audio echo across devices
+# Set to 'enabled' and 'audio_sink = sink-sunshine-stereo' if you want isolated audio transfer
+stream_audio = disabled
